@@ -6,8 +6,6 @@ from pathlib import Path
 
 import aiohttp
 from dotenv import load_dotenv
-
-from dotenv import load_dotenv
 from motor.motor_asyncio import AsyncIOMotorClient
 from sanic import Sanic, response
 from sanic.exceptions import NotFound
@@ -49,14 +47,14 @@ def guess_ext(url):
 @app.get("/avatar/<user_id>")
 async def get_avatar(request, user_id):
     url = request.args.get("url")
-    ext = guess_ext(url) if url else ".png"
+    if not url:
+        raise NotFound
+
+    ext = guess_ext(url)
     cached = AVATAR_DIR / f"{user_id}{ext}"
 
     if cached.exists():
         return await response.file(str(cached))
-
-    if not url:
-        raise NotFound
 
     async with aiohttp.ClientSession() as session:
         async with session.get(url) as resp:
@@ -112,6 +110,11 @@ async def not_found(request, exc):
     return render_template("not_found")
 
 
+@app.route("/ping", methods=["GET", "HEAD"])
+async def ping(request):
+    return response.text("OK", status=200)
+
+
 @app.get("/")
 async def index(request):
     return render_template("index")
@@ -147,5 +150,5 @@ if __name__ == "__main__":
     app.run(
         host=os.getenv("HOST", "0.0.0.0"),
         port=int(os.getenv("PORT", 8000)),
-        debug=bool(os.getenv("DEBUG", False)),
+        debug=bool(strtobool(os.getenv("DEBUG", "no"))),
     )
